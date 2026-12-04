@@ -24,10 +24,11 @@ omarchy plugin add https://github.com/second-state/omarchy-vibeup-plugin --enabl
 ```
 
 The vibeup CLI itself is optional; the widget works without it and offers to
-install it (see below). If you prefer to install it yourself:
+install it (see below). If you prefer to install it yourself, run the same
+pinned, digest-verifying installer the plugin ships in its own directory:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/second-state/omarchy-vibeup-plugin/main/install.sh | bash
+bash ~/.config/omarchy/plugins/io.github.second-state.vibeup/install.sh
 ```
 
 ## Use
