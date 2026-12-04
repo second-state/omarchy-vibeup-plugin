@@ -153,14 +153,19 @@ Panel {
       bar: root.bar
       tooltipText: "VibeUp: " + root.statusLine
       iconComponent: Component {
-        // Brand SVG, centered by PreserveAspectFit. The artwork's color is
-        // baked in, so the connected/disconnected state uses opacity instead
-        // of recoloring.
-        Image {
-          anchors.fill: parent
-          source: Qt.resolvedUrl("./icon.svg")
-          fillMode: Image.PreserveAspectFit
-          opacity: root.connected ? 1 : 0.5
+        //
+        // Wrapped in a sized Item: Omarchy 4.5's BarIconContent only assigns
+        // dimensions to non-Image roots, so a bare Image with anchors.fill
+        // collapses to 0x0 and renders nothing.
+        Item {
+          implicitWidth: Style.bar.iconCanvas
+          implicitHeight: Style.bar.iconCanvas
+          Image {
+            anchors.fill: parent
+            source: Qt.resolvedUrl("./icon.svg")
+            fillMode: Image.PreserveAspectFit
+            opacity: root.connected ? 1 : 0.5
+          }
         }
       }
       onPressed: function (buttonCode) {
@@ -200,12 +205,15 @@ Panel {
         foreground: root.foreground
         fontFamily: root.fontFamily
         iconComponent: Component {
-          Image {
-            width: Style.font.display
-            height: Style.font.display
-            source: Qt.resolvedUrl("./icon.svg")
-            fillMode: Image.PreserveAspectFit
-            opacity: root.connected ? 1 : 0.5
+          Item {
+            implicitWidth: Style.font.display
+            implicitHeight: Style.font.display
+            Image {
+              anchors.fill: parent
+              source: Qt.resolvedUrl("./icon.svg")
+              fillMode: Image.PreserveAspectFit
+              opacity: root.connected ? 1 : 0.5
+            }
           }
         }
       }
