@@ -68,7 +68,8 @@ TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT
 
 echo "Downloading $URL"
-curl -fL --progress-bar -o "$TMP" "$URL"
+# Bounded even when the script runs outside the panel's 600 s timeout.
+curl --connect-timeout 15 --max-time 300 -fL --progress-bar -o "$TMP" "$URL"
 
 # Verify the pinned digest BEFORE anything executes the download, then make
 # the file executable (mktemp creates it mode 600).
@@ -91,10 +92,14 @@ fi
 # ln 原子替换,进程握住的旧 inode 不受影响。
 VERSIONED="${NAME}-${BINVER}"
 
-# 已装同一版本且软链完好 → 无事可做,提前退出(保持输出干净)。
+# 已装同一版本且软链完好 → 还要校验现有文件的 digest 是否等于 pinned 值:
+# 不一致说明现有文件损坏或被替换,用刚验证过的下载覆盖它;一致才算无事可做。
 if [ -x "$INSTALL_DIR/$VERSIONED" ] && [ "$(readlink "$INSTALL_DIR/$NAME" 2>/dev/null)" = "$INSTALL_DIR/$VERSIONED" ]; then
-  echo "vibeup $BINVER is already installed at $INSTALL_DIR/$VERSIONED — nothing to do"
-  exit 0
+  if printf '%s  %s\n' "$DIGEST" "$INSTALL_DIR/$VERSIONED" | sha256sum -c --status; then
+    echo "vibeup $BINVER is already installed at $INSTALL_DIR/$VERSIONED — nothing to do"
+    exit 0
+  fi
+  echo "existing $INSTALL_DIR/$VERSIONED does not match the pinned digest — replacing it"
 fi
 
 mv "$TMP" "$INSTALL_DIR/$VERSIONED"
