@@ -93,11 +93,15 @@ Panel {
 
   function appendLog(line) {
     root.installLog += line + "\n"
+    // Cap the log so a chatty installer cannot grow the string without end.
+    if (root.installLog.length > 12000) root.installLog = root.installLog.slice(-8000)
   }
 
   Process {
     id: installProcess
-    command: ["bash", root.bundledInstaller]
+    // Total deadline: a stalled download must not leave the panel waiting
+    // forever (timeout exits 124, which the panel reports as a failure).
+    command: ["timeout", "600", "bash", root.bundledInstaller]
     stdout: SplitParser { onRead: line => root.appendLog(line) }
     stderr: SplitParser { onRead: line => root.appendLog(line) }
     onExited: function (exitCode) {
@@ -118,7 +122,7 @@ Panel {
     if (!root.installed) return
     root.statusChecking = true
     statusProcess.command = [
-      "bash", "-c",
+      "timeout", "30", "bash", "-c",
       'V=$(command -v vibeup || echo "$HOME/.cargo/bin/vibeup"); "$V" status --json 2>/dev/null'
     ]
     statusProcess.running = true
@@ -126,7 +130,13 @@ Panel {
 
   Process {
     id: statusProcess
-    stdout: SplitParser { onRead: line => root.pkgStatusRaw += line }
+    // Total deadline: version lookups hit the network; a stalled run must
+    // not leave the panel in "Checking versions…" forever.
+    // Output cap: our own binary prints one small JSON line; the cap is a
+    // belt-and-braces bound, same policy as the install log.
+    stdout: SplitParser {
+      onRead: line => { if (root.pkgStatusRaw.length < 100000) root.pkgStatusRaw += line }
+    }
     onExited: function (exitCode) {
       root.statusChecking = false
       if (exitCode === 0 && root.pkgStatusRaw !== "") {
@@ -265,6 +275,7 @@ Panel {
         delegate: Text {
           required property var modelData
           width: parent.width
+          textFormat: Text.PlainText
           text: {
             var s = modelData.name + "  " + (modelData.installed || "not installed")
             if (!modelData.latest) return s + "   (lookup failed)"
@@ -309,6 +320,7 @@ Panel {
           anchors.fill: parent
           anchors.margins: Style.space(8)
           text: root.installLog
+          textFormat: Text.PlainText
           color: Color.popups.text
           font.family: root.fontFamily
           font.pixelSize: Style.font.bodySmall
@@ -321,7 +333,9 @@ Panel {
         visible: root.installExit >= 0
         text: root.installExit === 0
               ? "Installed. Open a new terminal to pick up PATH changes, then reopen this panel."
-              : "Install failed (exit " + root.installExit + ") — see the log above."
+              : root.installExit === 124
+                ? "Install timed out after 10 minutes — see the log above."
+                : "Install failed (exit " + root.installExit + ") — see the log above."
         color: root.installExit === 0 ? root.foreground : root.urgent
         font.family: root.fontFamily
         font.pixelSize: Style.font.bodySmall

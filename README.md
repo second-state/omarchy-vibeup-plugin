@@ -62,8 +62,9 @@ remove `~/.cargo/bin/vibeup*`).
   every Omarchy plugin.
 - Reads paired-device state from the system Bluetooth stack (BlueZ) — a
   powered Bluetooth adapter is required for the connection status.
-- The install button shells out to `curl` and `bash` (both preinstalled on
-  Omarchy). No daemon, no systemd services, no udev rules, no root.
+- The install button shells out to `curl`, `bash`, `sha256sum` and `timeout`
+  (all preinstalled on Omarchy). No daemon, no systemd services, no udev
+  rules, no root.
 - The plugin never writes configuration files. The upstream installer writes
   only to `~/.cargo/bin` and (when you approve it in an interactive terminal)
   your shell rc PATH line.
