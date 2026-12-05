@@ -99,9 +99,10 @@ Panel {
 
   Process {
     id: installProcess
-    // Total deadline: a stalled download must not leave the panel waiting
-    // forever (timeout exits 124, which the panel reports as a failure).
-    command: ["timeout", "600", "bash", root.bundledInstaller]
+    // Total deadline with a KILL escape (timeout -k): a child that ignores
+    // the initial SIGTERM still ends. The reviewed installer only prints
+    // short progress lines and the log cap below bounds what QML keeps.
+    command: ["timeout", "-k", "10", "600", "bash", root.bundledInstaller]
     stdout: SplitParser { onRead: line => root.appendLog(line) }
     stderr: SplitParser { onRead: line => root.appendLog(line) }
     onExited: function (exitCode) {
@@ -122,21 +123,18 @@ Panel {
     if (!root.installed) return
     root.statusChecking = true
     statusProcess.command = [
-      "timeout", "30", "bash", "-c",
-      'V=$(command -v vibeup || echo "$HOME/.cargo/bin/vibeup"); "$V" status --json 2>/dev/null'
+      "bash", "-c",
+      // Byte limit at the pipe (head -c), BEFORE Quickshell buffers anything:
+      // the CLI captures companion output in memory before its one JSON line.
+      // timeout -k ends a child that ignores the initial SIGTERM.
+      'V=$(command -v vibeup || echo "$HOME/.cargo/bin/vibeup"); timeout -k 5 30 "$V" status --json 2>/dev/null | head -c 100000'
     ]
     statusProcess.running = true
   }
 
   Process {
     id: statusProcess
-    // Total deadline: version lookups hit the network; a stalled run must
-    // not leave the panel in "Checking versions…" forever.
-    // Output cap: our own binary prints one small JSON line; the cap is a
-    // belt-and-braces bound, same policy as the install log.
-    stdout: SplitParser {
-      onRead: line => { if (root.pkgStatusRaw.length < 100000) root.pkgStatusRaw += line }
-    }
+    stdout: SplitParser { onRead: line => root.pkgStatusRaw += line }
     onExited: function (exitCode) {
       root.statusChecking = false
       if (exitCode === 0 && root.pkgStatusRaw !== "") {
